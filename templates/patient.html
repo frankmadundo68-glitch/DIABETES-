@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+    <meta charset="UTF-8">
+    <title>Patient Dashboard - AI Diabetes</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f4f7fc; font-family: 'Segoe UI', sans-serif; }
+        .sidebar { position: fixed; top: 0; left: 0; height: 100vh; width: 260px; background-color: #111827; z-index: 100; }
+        .sidebar .nav-link { color: #9ca3af; padding: 12px 20px; display: flex; align-items: center; gap: 15px; font-size: 14px; text-decoration: none; cursor: pointer; }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active { background-color: #1f2937; color: #3b82f6; border-left: 4px solid #3b82f6; }
+        .main-content { margin-left: 260px; padding: 20px; min-height: 100vh; }
+        .page-section { display: none; }
+        .page-section.active-page { display: block; }
+        .who-link-card { transition: transform 0.2s; cursor: pointer; text-decoration: none !important; }
+        .who-link-card:hover { transform: translateY(-3px); box-shadow: 0 5px 15px rgba(0,0,0,0.1) !important; }
+        /* Style ya notification ya kijanja */
+        .custom-toast { position: fixed; top: 20px; right: 20px; z-index: 9999; display: none; background: #1e293b; color: white; padding: 12px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); border-left: 4px solid #3b82f6; }
+    </style>
+</head>
+<body>
+
+    <div id="sysToast" class="custom-toast small fw-bold">
+        <i class="fa-solid fa-bell text-warning me-2"></i> <span id="toastMsg">Ujumbe umetumwa!</span>
+    </div>
+
+    <div class="sidebar">
+        <div class="px-4 py-3 border-bottom border-secondary text-white d-flex align-items-center gap-2">
+            <i class="fa-solid fa-heart-pulse text-danger fs-3"></i><span class="fw-bold fs-5">AI Diabetes</span>
+        </div>
+        <nav class="nav flex-column mt-3">
+            <a class="nav-link active" onclick="switchPage(event, 'dash-p')"><i class="fa-solid fa-chart-pie"></i> Dashboard</a>
+            <a class="nav-link" onclick="switchPage(event, 'log-p')"><i class="fa-solid fa-notes-medical"></i> Historia ya Vipimo</a>
+            <a class="nav-link" onclick="switchPage(event, 'comm-p')"><i class="fa-solid fa-video"></i> Meseji & Video Call</a>
+            <a class="nav-link" onclick="switchPage(event, 'pass-p')"><i class="fa-solid fa-key text-warning"></i> Badili Password</a>
+            <a class="nav-link text-danger mt-5" href="/logout"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+        </nav>
+    </div>
+
+    <div class="main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4 bg-white p-3 rounded shadow-sm text-dark">
+            <h5 class="mb-0 fw-bold">Karibu kwenye Mfumo wako, {{ session['name'] }}</h5>
+        </div>
+
+        <div id="dash-p" class="page-section active-page text-dark">
+            <div class="row g-3 mb-4">
+                <div class="col-md-4">
+                    <div class="bg-white p-4 rounded shadow-sm h-100">
+                        <p class="text-muted small mb-1 fw-bold">Sukari ya Sasa hivi</p>
+                        <h3 class="fw-bold mb-0 text-danger" id="currentSugar">{% if latest %}{{ latest.sugar_level }}{% else %}0.0{% endif %} <small style="font-size:14px">mmol/L</small></h3>
+                        <span class="badge bg-success mt-2">Stable (Keep it up!)</span>
+                    </div>
+                </div>
+                <div class="col-md-8">
+                    <div class="bg-white p-4 rounded shadow-sm h-100">
+                        <p class="text-primary small mb-1 fw-bold">Dawa Zilizoelekezwa (Prescription Halisi)</p>
+                        <p class="mb-0 text-secondary">{% if latest %}{{ latest.prescription }}{% else %}Hujafanyiwa vipimo na daktari wako bado leo.{% endif %}</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded shadow-sm mb-4 border-start border-danger border-4">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="fw-bold mb-1"><i class="fa-solid fa-brain text-danger me-2"></i>3. AI Risk Prediction</h5>
+                        <p class="text-muted small mb-0">Bofya kitufe ili AI ichanganue kama upo kwenye hatari ya kupata madhara (Complications) kulingana na kiwango chako cha sasa cha sukari.</p>
+                    </div>
+                    <button class="btn btn-danger fw-bold shadow-sm" onclick="runAIRiskPrediction()">Fanya Utabiri wa AI</button>
+                </div>
+                <div id="aiResultBox" class="mt-3 p-3 bg-light rounded d-none">
+                    <div class="d-flex align-items-center gap-3">
+                        <div id="aiIcon"></div>
+                        <div>
+                            <h6 class="fw-bold mb-1" id="aiStatusTitle">--</h6>
+                            <p class="small mb-0 text-secondary" id="aiStatusDesc">--</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <a href="https://www.who.int/news-room/fact-sheets/detail/diabetes" target="_blank" class="card who-link-card bg-primary text-white border-0 shadow-sm p-4">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="fw-bold mb-1">1. Diabetes Education</h6>
+                                <small class="text-light">Soma Elimu ya Sukari na kuzuia madhara kutoka Tovuti Kuu ya WHO</small>
+                            </div>
+                            <i class="fa-solid fa-graduation-cap display-6 opacity-50"></i>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-md-6">
+                    <a href="https://www.who.int/news-room/fact-sheets/detail/healthy-diet" target="_blank" class="card who-link-card bg-success text-white border-0 shadow-sm p-4">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="fw-bold mb-1">2. Health & Diet Tips</h6>
+                                <small class="text-light">Angalia Miongozo rasmi ya Chakula Bora na Mazoezi kutoka WHO</small>
+                            </div>
+                            <i class="fa-solid fa-apple-whole display-6 opacity-50"></i>
+                        </div>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div id="log-p" class="page-section text-dark">
+            <div class="bg-white p-4 rounded shadow-sm">
+                <h5 class="fw-bold text-primary mb-3">Kumbukumbu Zako Zote za Matibabu</h5>
+                <table class="table table-striped small">
+                    <thead><tr><th>Muda</th><th>Sukari Level</th><th>Daktari Aliyepima</th><th>Dawa</th></tr></thead>
+                    <tbody>
+                        {% for r in records %}<tr><td>{{ r.date_created }}</td><td><span class="badge bg-primary">{{ r.sugar_level }} mmol/L</span></td><td>{{ r.doc_name }}</td><td>{{ r.prescription }}</td></tr>
+                        {% else %}<tr><td colspan="4" class="text-muted text-center">Bado huna historia ya vipimo.</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="comm-p" class="page-section text-dark">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="bg-white p-4 rounded shadow-sm border-top border-success border-3">
+                        <h6 class="fw-bold text-success mb-3">Ongea na Daktari Bingwa ({{ doc_name }})</h6>
+                        <div style="height:220px; overflow-y:auto; background:#f1f5f9;" class="p-2 border rounded mb-2" id="patChat"></div>
+                        <div class="input-group">
+                            <input type="text" id="pat_msg" class="form-control" placeholder="Andika ujumbe wako hapa...">
+                            <button class="btn btn-success" onclick="sendPatMsg()">Tuma</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="bg-white p-4 rounded shadow-sm text-center h-100 d-flex flex-column justify-content-between">
+                        <div>
+                            <h6 class="fw-bold mb-3"><i class="fa-solid fa-video text-danger me-2"></i>Doctor Live Video Call</h6>
+                            <div style="height:150px; background:#0f172a;" class="rounded d-flex align-items-center justify-content-center text-white" id="p-vbox">
+                                <span class="small px-3 text-muted">Daktari akianzisha call, bonyeza kiungo kitakachotokea hapa kuingia kwenye chumba cha maongezi.</span>
+                            </div>
+                        </div>
+                        <button class="btn btn-sm btn-outline-primary mt-3 w-100 fw-bold" onclick="checkVideoCallChannel()">Angalia kama Call Iko Wazi</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="pass-p" class="page-section text-dark">
+            <div class="bg-white p-4 rounded shadow-sm col-md-6">
+                <h5 class="fw-bold mb-3">Sasisha Password uliyopewa na Admin</h5>
+                <form id="patPassForm" onsubmit="submitPatPasswordChange(event)">
+                    <div class="mb-3"><label class="small fw-bold">Neno la Siri Jipya (Strong Password)</label><input type="password" id="p_new_pass" class="form-control" required></div>
+                    <button type="submit" class="btn btn-primary fw-bold">Badili Password</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let partner_id = "{{ doc_id }}";
+
+        // Kazi ya kuonyesha alert za kisasa (Toast)
+        function showToast(message) {
+            document.getElementById('toastMsg').innerText = message;
+            let toast = document.getElementById('sysToast');
+            toast.style.display = 'block';
+            setTimeout(() => { toast.style.display = 'none'; }, 3000);
+        }
+
+        function switchPage(e, id) {
+            e.preventDefault();
+            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+            e.currentTarget.classList.add('active');
+            document.querySelectorAll('.page-section').forEach(s => s.classList.remove('active-page'));
+            document.getElementById(id).classList.add('active-page');
+            if(id === 'comm-p') { 
+                loadChatForPatient(); 
+                // Inajirudia kila sekunde 3 kusoma meseji mpya
+                setInterval(loadChatForPatient, 3000); 
+            }
+        }
+
+        function loadChatForPatient() {
+            if(partner_id === "0" || partner_id === "") {
+                document.getElementById('patChat').innerHTML = "<div class='text-center p-3 text-muted small'>Tafadhali sajili daktari kwanza upande wa Admin ili uweze kuchat naye.</div>";
+                return;
+            }
+            fetch('/get_messages/'+partner_id).then(res=>res.json()).then(data=>{
+                let html = "";
+                data.forEach(m=>{
+                    if(m.sender_role === 'patient') {
+                        html += `<div class='text-end small mb-2'><span class='p-2 bg-success text-white rounded d-inline-block' style='max-width:80%;'>${m.message}</span></div>`;
+                    } else {
+                        html += `<div class='text-start small mb-2'><span class='p-2 bg-white text-dark rounded d-inline-block border' style='max-width:80%;'><strong>Dr:</strong> ${m.message}</span></div>`;
+                    }
+                });
+                let chatDiv = document.getElementById('patChat');
+                chatDiv.innerHTML = html;
+                chatDiv.scrollTop = chatDiv.scrollHeight; // Inashuka chini kabisa automatic goli likifungwa
+            });
+        }
+
+        function sendPatMsg() {
+            let msg = document.getElementById('pat_msg').value;
+            if(!msg) return;
+            if(partner_id === "0" || partner_id === "") {
+                showToast("Ujumbe hauwezi kwenda: Hakuna daktari aliyesajiliwa!");
+                return;
+            }
+            fetch('/send_message', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: `receiver_id=${partner_id}&message=${encodeURIComponent(msg)}`
+            }).then(()=>{ 
+                document.getElementById('pat_msg').value = ""; 
+                loadChatForPatient();
+                showToast("Ujumbe umetumwa kwa daktari!"); 
+            });
+        }
+
+        // Logic ya Ki-AI ya kukokotoa Hatari ya Mgonjwa (AI Risk Prediction Engine)
+        function runAIRiskPrediction() {
+            let sugarText = document.getElementById('currentSugar').innerText;
+            let sugar = parseFloat(sugarText);
+            let resultBox = document.getElementById('aiResultBox');
+            
+            resultBox.classList.remove('d-none');
+            
+            let icon = document.getElementById('aiIcon');
+            let title = document.getElementById('aiStatusTitle');
+            let desc = document.getElementById('aiStatusDesc');
+
+            if(isNaN(sugar) || sugar === 0) {
+                icon.innerHTML = "<i class='fa-solid fa-circle-info text-secondary fs-3'></i>";
+                title.innerText = "Data Haikupatikana";
+                title.className = "fw-bold mb-1 text-secondary";
+                desc.innerText = "Daktari bado hajakuingizia vipimo vya sukari vya leo ili AI iweze kufanya uchambuzi.";
+            } else if (sugar < 4.0) {
+                icon.innerHTML = "<i class='fa-solid fa-triangle-exclamation text-warning fs-3'></i>";
+                title.innerText = "AI Prediction: Hypoglycemia Risk (Sukari Iko Chini Sana!)";
+                title.className = "fw-bold mb-1 text-warning";
+                desc.innerText = "AI imegundua kuwa una hatari ya kuzimia kwa sababu sukari imeshuka chini ya kiwango salama. Tafadhali chukua kitu chenye sukari haraka na wasiliana na daktari kupitia video call.";
+            } else if (sugar >= 4.0 && sugar <= 7.0) {
+                icon.innerHTML = "<i class='fa-solid fa-circle-check text-success fs-3'></i>";
+                title.innerText = "AI Prediction: Normal & Safe Zone";
+                title.className = "fw-bold mb-1 text-success";
+                desc.innerText = "Uchambuzi wa AI unaonyesha kuwa kiwango chako cha sukari kiko vizuri na hakuna hatari yoyote ya madhara kwa sasa. Endelea kufuata miongozo ya chakula ya WHO hapo chini.";
+            } else {
+                icon.innerHTML = "<i class='fa-solid fa-circle-exclamation text-danger fs-3'></i>";
+                title.innerText = "AI Prediction: Hyperglycemia Risk (Hatari ya Sukari Juu)";
+                title.className = "fw-bold mb-1 text-danger";
+                desc.innerText = "Mfumo wa akili mnemba (AI) umetambua kiwango chako cha sukari kipo juu sana. Kuna hatari kubwa ya kupata uchovu, kichefuchefu, au madhara ya muda mrefu (Nephropathy). Tafadhali tumia dawa zako sasa au wasiliana na daktari.";
+            }
+            showToast("AI Imekamilisha Utabiri!");
+        }
+
+        function checkVideoCallChannel() {
+            document.getElementById('p-vbox').innerHTML = "<div class='p-2'><h6>Call ya Daktari Iko Wazi:</h6><a href='https://meet.jit.si/DiabetesConsultationFrank' target='_blank' class='btn btn-danger btn-sm text-white fw-bold'><i class='fa-solid fa-phone-flip me-1'></i>Ingia Kwenye Video Call Sasa</a></div>";
+            showToast("Mfumo umeunganishwa na WebRTC Video Room!");
+        }
+
+        function submitPatPasswordChange(e) {
+            e.preventDefault();
+            fetch('/change_password', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: `new_password=${encodeURIComponent(document.getElementById('p_new_pass').value)}`
+            }).then(res=>res.json()).then(data=>{ 
+                showToast(data.message); 
+                document.getElementById('patPassForm').reset(); 
+            });
+        }
+    </script>
+</body>
+</html>

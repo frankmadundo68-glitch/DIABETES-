@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin Dashboard - AI Diabetes</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f1f5f9; font-family: 'Segoe UI', sans-serif; }
+        .sidebar { width: 260px; height: 100vh; background-color: #1e293b; position: fixed; top: 0; left: 0; display: flex; flex-direction: column; }
+        .sidebar .nav-link { color: #cbd5e1; padding: 12px 24px; display: flex; align-items: center; gap: 12px; text-decoration: none; cursor: pointer; }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active { background-color: rgba(255,255,255,0.08); color: #38bdf8; border-left: 4px solid #38bdf8; }
+        .main-content { margin-left: 260px; padding: 30px; }
+        .content-section { display: none; }
+        .content-section.active { display: block; }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="p-4 border-bottom border-secondary text-white">
+            <h6 class="mb-0 fw-bold"><i class="fa-solid fa-user-shield text-warning me-2"></i>ADMIN PANEL</h6>
+            <small class="text-muted">Msimamizi Kuu: {{ session['name'] }}</small>
+        </div>
+        <div class="flex-grow-1 py-3">
+            <a class="nav-link active" onclick="switchSection(event, 'dash-sec')"><i class="fa-solid fa-chart-line"></i> Dashboard Info</a>
+            <a class="nav-link" onclick="switchSection(event, 'sajili-p-sec')"><i class="fa-solid fa-user-plus"></i> Sajili Mgonjwa</a>
+            <a class="nav-link" onclick="switchSection(event, 'sajili-d-sec')"><i class="fa-solid fa-user-md"></i> Sajili Daktari</a>
+            <a class="nav-link" onclick="switchSection(event, 'history-sec')"><i class="fa-solid fa-book-medical"></i> Historia ya Matibabu</a>
+            <a class="nav-link" onclick="switchSection(event, 'pass-sec')"><i class="fa-solid fa-key text-warning"></i> Badili Password</a>
+        </div>
+        <div class="p-3"><a href="/logout" class="btn btn-outline-danger btn-sm w-100 fw-bold">Logout</a></div>
+    </div>
+
+    <div class="main-content">
+        <div class="d-flex justify-content-between align-items-center bg-white p-3 rounded mb-4 shadow-sm text-dark">
+            <h5 class="fw-bold mb-0">Mamlaka ya Mfumo (Tanzania)</h5>
+            <div>
+                <span class="badge bg-primary p-2 me-2">Wagonjwa: {{ patients|length }}</span>
+                <span class="badge bg-success p-2">Madaktari: {{ doctors|length }}</span>
+            </div>
+        </div>
+
+        <div id="dash-sec" class="content-section active text-dark">
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <div class="bg-white p-4 rounded shadow-sm">
+                        <h6 class="fw-bold text-secondary mb-3"><i class="fa-solid fa-users text-primary me-2"></i>Orodha ya Wagonjwa Mfumoni</h6>
+                        <table class="table table-sm small">
+                            <thead><tr><th>Jina</th><th>Email</th><th>Aina</th></tr></thead>
+                            <tbody>
+                                {% for p in patients %}<tr><td><strong>{{ p.name }}</strong></td><td>{{ p.email }}</td><td>{{ p.disease_type }}</td></tr>{% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="bg-white p-4 rounded shadow-sm">
+                        <h6 class="fw-bold text-secondary mb-3"><i class="fa-solid fa-user-md text-success me-2"></i>Madaktari Wenye Ruhusa</h6>
+                        <table class="table table-sm small">
+                            <thead><tr><th>Jina</th><th>Kitengo</th><th>Simu</th></tr></thead>
+                            <tbody>
+                                {% for d in doctors %}<tr><td><strong>{{ d.name }}</strong></td><td>{{ d.specialization }}</td><td>{{ d.phone }}</td></tr>{% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="sajili-p-sec" class="content-section text-dark">
+            <div class="bg-white p-4 rounded shadow-sm col-md-8">
+                <h5 class="fw-bold text-dark mb-4">Sajili Mgonjwa Mpya</h5>
+                <form action="/register_patient" method="POST">
+                    <div class="row g-3">
+                        <div class="col-md-6"><label class="small fw-bold">Jina Kamili</label><input type="text" name="name" class="form-control" required></div>
+                        <div class="col-md-6"><label class="small fw-bold">Email</label><input type="email" name="email" class="form-control" required></div>
+                        <div class="col-md-6"><label class="small fw-bold">Tarehe ya Kuzaliwa</label><input type="date" name="dob" class="form-control" required></div>
+                        <div class="col-md-6"><label class="small fw-bold">Jinsia</label><select name="gender" class="form-select"><option value="Me">Mume (Me)</option><option value="Ke">Mke (Ke)</option></select></div>
+                        <div class="col-md-6"><label class="small fw-bold">Anwani (Address)</label><input type="text" name="address" class="form-control" required></div>
+                        <div class="col-md-6"><label class="small fw-bold">Aina ya Ugonjwa</label><input type="text" name="disease_type" class="form-control" required></div>
+                        <div class="col-md-12"><label class="small fw-bold">Password ya Login</label><input type="password" name="password" class="form-control" required></div>
+                    </div>
+                    <button type="submit" class="btn btn-dark fw-bold mt-4">Kamilisha Usajili</button>
+                </form>
+            </div>
+        </div>
+
+        <div id="sajili-d-sec" class="content-section text-dark">
+            <div class="bg-white p-4 rounded shadow-sm col-md-8">
+                <h5 class="fw-bold text-dark mb-4">Sajili Daktari Mpya</h5>
+                <form action="/register_doctor" method="POST">
+                    <div class="row g-3">
+                        <div class="col-md-6"><label class="small fw-bold">Jina la Daktari</label><input type="text" name="name" class="form-control" required></div>
+                        <div class="col-md-6"><label class="small fw-bold">Email</label><input type="email" name="email" class="form-control" required></div>
+                        <div class="col-md-6"><label class="small fw-bold">Kitengo Maalum (Specialization)</label><input type="text" name="specialization" class="form-control" required></div>
+                        <div class="col-md-6"><label class="small fw-bold">Namba ya Simu</label><input type="tel" name="phone" class="form-control" required></div>
+                        <div class="col-md-12"><label class="small fw-bold">Password ya Daktari</label><input type="password" name="password" class="form-control" required></div>
+                    </div>
+                    <button type="submit" class="btn btn-primary fw-bold mt-4">Sajili Daktari</button>
+                </form>
+            </div>
+        </div>
+
+        <div id="history-sec" class="content-section text-dark">
+            <div class="bg-white p-4 rounded shadow-sm">
+                <h5 class="fw-bold mb-3"><i class="fa-solid fa-history me-2 text-info"></i>Historia ya Matibabu Hospitalini</h5>
+                <table class="table table-striped align-middle small">
+                    <thead class="table-dark"><tr><th>Mgonjwa</th><th>Daktari</th><th>Sukari Level</th><th>Dawa (Prescription)</th><th>Tarehe</th></tr></thead>
+                    <tbody>
+                        {% for h in history %}<tr><td><strong>{{ h.p_name }}</strong></td><td>{{ h.d_name }}</td><td><span class="badge bg-danger">{{ h.sugar_level }} mmol/L</span></td><td>{{ h.prescription }}</td><td>{{ h.date_created }}</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="pass-sec" class="content-section text-dark">
+            <div class="bg-white p-4 rounded shadow-sm col-md-6">
+                <h5 class="fw-bold mb-3">Badili Password Yako</h5>
+                <form id="passForm" onsubmit="submitPasswordChange(event)">
+                    <div class="mb-3"><label class="small fw-bold">Password Mpya Imara</label><input type="password" id="new_password" class="form-control" required></div>
+                    <button type="submit" class="btn btn-warning fw-bold">Sasisha Sasa</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function switchSection(e, id) {
+            e.preventDefault();
+            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+            e.currentTarget.classList.add('active');
+            document.querySelectorAll('.content-section').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+        function submitPasswordChange(e) {
+            e.preventDefault();
+            fetch('/change_password', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: `new_password=${encodeURIComponent(document.getElementById('new_password').value)}`
+            }).then(res => res.json()).then(data => { alert(data.message); document.getElementById('passForm').reset(); });
+        }
+    </script>
+</body>
+</html>

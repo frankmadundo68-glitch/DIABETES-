@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+    <meta charset="UTF-8">
+    <title>Doctor Portal - AI Diabetes</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f4f7fc; font-family: 'Segoe UI', sans-serif; overflow-x: hidden; }
+        
+        /* Sidebar yenye mabadiliko ya kufichika */
+        .sidebar { position: fixed; top: 0; left: 0; height: 100vh; width: 260px; background-color: #111827; z-index: 1000; transition: all 0.3s ease; }
+        .sidebar .nav-link { color: #9ca3af; padding: 12px 20px; display: flex; align-items: center; gap: 15px; font-size: 14px; text-decoration: none; cursor: pointer; }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active { background-color: #1f2937; color: #3b82f6; border-left: 4px solid #3b82f6; }
+        
+        /* Main Content inayojipanga sidebar ikifungwa/ikifunguka */
+        .main-content { margin-left: 260px; padding: 20px; min-height: 100vh; transition: all 0.3s ease; }
+        
+        /* Mitindo maalum wakati sidebar imefichwa (Toggled) */
+        body.sidebar-toggled .sidebar { left: -260px; }
+        body.sidebar-toggled .main-content { margin-left: 0; }
+        
+        .page-section { display: none; }
+        .page-section.active-page { display: block; }
+        
+        /* Kitufe cha Vimstari Vitatu */
+        .toggle-btn { background: none; border: none; font-size: 22px; cursor: pointer; color: #111827; display: flex; align-items: center; justify-content: center; padding: 5px 10px; border-radius: 5px; transition: background 0.2s; }
+        .toggle-btn:hover { background-color: #f1f5f9; }
+        
+        .custom-toast { position: fixed; top: 20px; right: 20px; z-index: 9999; display: none; background: #1e293b; color: white; padding: 12px 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); border-left: 4px solid #10b981; }
+    </style>
+</head>
+<body>
+
+    <div id="docToast" class="custom-toast small fw-bold">
+        <i class="fa-solid fa-circle-check text-success me-2"></i> <span id="docToastMsg">Vipimo vimetumwa kikamilifu!</span>
+    </div>
+
+    <div class="sidebar" id="doctorSidebar">
+        <div class="px-4 py-3 border-bottom border-secondary text-white d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center gap-2">
+                <i class="fa-solid fa-user-doctor text-primary fs-3"></i>
+                <span class="fw-bold fs-5">Doctor Portal</span>
+            </div>
+            <button class="btn btn-sm text-white d-md-none" onclick="toggleSidebar()"><i class="fa-solid fa-xmark fs-5"></i></button>
+        </div>
+        <nav class="nav flex-column mt-3">
+            <a class="nav-link active" onclick="switchPage(event, 'records-d')"><i class="fa-solid fa-file-medical"></i> Vipimo & Dawa</a>
+            <a class="nav-link" onclick="switchPage(event, 'comm-d')"><i class="fa-solid fa-video"></i> Meseji & Video Call</a>
+            <a class="nav-link text-danger mt-5" href="/logout"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+        </nav>
+    </div>
+
+    <div class="main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4 bg-white p-3 rounded shadow-sm text-dark">
+            <div class="d-flex align-items-center gap-3">
+                <button class="toggle-btn" onclick="toggleSidebar()" title="Ficha/Onyesha Sidebar">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+                <h5 class="mb-0 fw-bold">Karibu Daktari, {{ session['name'] }}</h5>
+            </div>
+        </div>
+
+        <div id="records-d" class="page-section active-page text-dark">
+            <div class="row g-4">
+                <div class="col-md-5">
+                    <div class="bg-white p-4 rounded shadow-sm border-start border-primary border-4">
+                        <h5 class="fw-bold mb-4 text-primary"><i class="fa-solid fa-notes-medical me-2"></i>Ingiza Vipimo Halisi</h5>
+                        <form id="vitalsForm" onsubmit="submitVitals(event)">
+                            <div class="mb-3">
+                                <label class="small fw-bold text-secondary mb-1">Chagua Mgonjwa</label>
+                                <select id="patient_id" class="form-select" required>
+                                    {% for p in patients %}
+                                    <option value="{{ p.id }}">{{ p.name }}</option>
+                                    {% else %}
+                                    <option value="">Hakuna mgonjwa aliyesajiliwa bado</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="small fw-bold text-secondary mb-1"><i class="fa-solid fa-calendar-days text-primary me-1"></i> Tarehe ya Siku Mgonjwa Aliyokuja</label>
+                                <input type="date" id="visit_date" class="form-control" required>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="small fw-bold text-secondary mb-1">Sugar Level (mmol/L)</label>
+                                <input type="number" step="0.1" id="sugar_level" class="form-control" placeholder="Mfano: 6.2" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="small fw-bold text-secondary mb-1"><i class="fa-solid fa-pills text-danger me-1"></i> Chagua Dawa (Prescription List)</label>
+                                <select id="prescription" class="form-select" required>
+                                    <option value="" disabled selected>-- Chagua Dawa ya Kisukari --</option>
+                                    <option value="Metformin (500mg au 850mg)">Metformin</option>
+                                    <option value="Insulin Injection (Lantus / Humalog)">Insulin Injection</option>
+                                    <option value="Glibenclamide (5mg)">Glibenclamide</option>
+                                    <option value="Gliclazide (30mg / 60mg)">Gliclazide</option>
+                                    <option value="Sitagliptin (100mg)">Sitagliptin</option>
+                                    <option value="Empagliflozin (Jardiance 10mg)">Empagliflozin (Jardiance)</option>
+                                    <option value="Pioglitazone (15mg / 30mg)">Pioglitazone</option>
+                                    <option value="Mlo Maalum & Mazoezi Tu (No Medication)">Mlo Maalum & Mazoezi Tu</option>
+                                    <option value="Angalia maelezo ya ushauri chini">Nyinginezo / Maelezo Maalum</option>
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="small fw-bold text-secondary mb-1">Dawa na Ushauri (Maelezo ya Ziada)</label>
+                                <textarea id="advice" class="form-control" rows="3" placeholder="Mfano: Kunywa vidonge baada ya chakula cha jioni, au andika jina la dawa kama umechagua 'Nyinginezo' hapo juu..."></textarea>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary w-100 fw-bold mt-2 shadow-sm">Tuma kwa Mgonjwa</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="col-md-7">
+                    <div class="bg-white p-4 rounded shadow-sm h-100">
+                        <h5 class="fw-bold mb-4 text-secondary"><i class="fa-solid fa-users me-2"></i>Orodha ya Wagonjwa Wako</h5>
+                        <table class="table table-hover small">
+                            <thead><tr><th>Jina</th><th>Aina ya Kisukari</th><th>Anwani</th><th>Tarehe ya Ujio</th></tr></thead>
+                            <tbody>
+                                {% for p in patients %}
+                                <tr>
+                                    <td><strong>{{ p.name }}</strong></td>
+                                    <td><span class="badge bg-secondary">diabetes-2</span></td>
+                                    <td>{{ p.address }}</td>
+                                    <td><span class="badge bg-light text-dark border"><i class="fa-regular fa-calendar me-1 text-primary"></i>{% if p.last_visit %}{{ p.last_visit }}{% else %}Bado Hajapimwa{% endif %}</span></td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="4" class="text-muted text-center">Bado huna wagonjwa kwenye mfumo.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="comm-d" class="page-section text-dark">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="bg-white p-4 rounded shadow-sm border-top border-success border-3">
+                        <h6 class="fw-bold text-success mb-3"><i class="fa-solid fa-comments me-2"></i>Ongea na Mgonjwa wako</h6>
+                        <div style="height:220px; overflow-y:auto; background:#f1f5f9;" class="p-2 border rounded mb-2" id="docChat"></div>
+                        <div class="input-group">
+                            <input type="text" id="doc_msg" class="form-control" placeholder="Andika ujumbe wako hapa...">
+                            <button class="btn btn-success" onclick="sendDocMsg()">Tuma</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="bg-white p-4 rounded shadow-sm text-center h-100 d-flex flex-column justify-content-between">
+                        <div>
+                            <h6 class="fw-bold mb-3"><i class="fa-solid fa-video text-danger me-2"></i>Anzisha Video Call ya Moja kwa Moja</h6>
+                            <div style="height:150px; background:#0f172a;" class="rounded d-flex align-items-center justify-content-center text-white p-3" id="d-vbox">
+                                <span class="small text-muted">Bofya kitufe hapo chini ili kufungua chumba salama cha WebRTC Video Consultation kwa ajili yako na mgonjwa.</span>
+                            </div>
+                        </div>
+                        <button class="btn btn-danger mt-3 w-100 fw-bold shadow-sm" onclick="startVideoCall()">Anzisha Video Call Sasa</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let current_patient_id = "";
+        
+        window.onload = function() {
+            let pSelect = document.getElementById('patient_id');
+            if(pSelect && pSelect.value) { current_patient_id = pSelect.value; }
+            
+            let today = new Date().toISOString().split('T')[0];
+            document.getElementById('visit_date').value = today;
+        };
+
+        function toggleSidebar() {
+            document.body.classList.toggle('sidebar-toggled');
+        }
+
+        function showToast(msg) {
+            document.getElementById('docToastMsg').innerText = msg;
+            let t = document.getElementById('docToast');
+            t.style.display = 'block';
+            setTimeout(() => { t.style.display = 'none'; }, 3000);
+        }
+
+        function switchPage(e, id) {
+            e.preventDefault();
+            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+            e.currentTarget.classList.add('active');
+            document.querySelectorAll('.page-section').forEach(s => s.classList.remove('active-page'));
+            document.getElementById(id).classList.add('active-page');
+            if(id === 'comm-d') { loadChatForDoctor(); setInterval(loadChatForDoctor, 3000); }
+        }
+
+        function loadChatForDoctor() {
+            if(!current_patient_id) return;
+            fetch('/get_messages/'+current_patient_id).then(res=>res.json()).then(data=>{
+                let html = "";
+                data.forEach(m=>{
+                    if(m.sender_role === 'doctor') {
+                        html += `<div class='text-end small mb-2'><span class='p-2 bg-success text-white rounded d-inline-block'>Wewe: ${m.message}</span></div>`;
+                    } else {
+                        html += `<div class='text-start small mb-2'><span class='p-2 bg-white text-dark rounded d-inline-block border'><strong>Mgonjwa:</strong> ${m.message}</span></div>`;
+                    }
+                });
+                let cBox = document.getElementById('docChat');
+                cBox.innerHTML = html;
+                cBox.scrollTop = cBox.scrollHeight;
+            });
+        }
+
+        function sendDocMsg() {
+            let msg = document.getElementById('doc_msg').value;
+            if(!msg || !current_patient_id) return;
+            fetch('/send_message', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: `receiver_id=${current_patient_id}&message=${encodeURIComponent(msg)}`
+            }).then(()=>{ 
+                document.getElementById('doc_msg').value = ""; 
+                loadChatForDoctor(); 
+                showToast("Ujumbe umetumwa!");
+            });
+        }
+
+        // Javascript inabaki ile ile kwa sababu bado tunasoma .value ya id="prescription"
+        function submitVitals(e) {
+            e.preventDefault();
+            let pid = document.getElementById('patient_id').value;
+            let vdate = document.getElementById('visit_date').value;
+            let sugar = document.getElementById('sugar_level').value;
+            let presc = document.getElementById('prescription').value;
+            let adv = document.getElementById('advice').value;
+
+            if(!pid) { showToast("Tafadhali chagua mgonjwa!"); return; }
+
+            fetch('/add_record', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: `patient_id=${pid}&visit_date=${vdate}&sugar_level=${sugar}&prescription=${encodeURIComponent(presc)}&advice=${encodeURIComponent(adv)}`
+            }).then(res=>res.json()).then(data=>{
+                showToast("Vipimo na Dawa zimetumwa kwa mgonjwa!");
+                document.getElementById('vitalsForm').reset();
+                let today = new Date().toISOString().split('T')[0];
+                document.getElementById('visit_date').value = today;
+                setTimeout(() => { window.location.reload(); }, 1200);
+            });
+        }
+
+        function startVideoCall() {
+            document.getElementById('d-vbox').innerHTML = "<div class='p-2'><h6>Chumba Chako Kiko Wazi:</h6><a href='https://meet.jit.si/DiabetesConsultationFrank' target='_blank' class='btn btn-success btn-sm text-white fw-bold'><i class='fa-solid fa-video me-1'></i>Ingia Kwenye Video Room</a></div>";
+            showToast("Video room imeamilishwa rasmi!");
+        }
+    </script>
+</body>
+</html>
